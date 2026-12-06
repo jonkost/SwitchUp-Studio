@@ -7920,6 +7920,8 @@ body {
 .layout-desktop #panel,
 .layout-tablet #panel {
   width: min(100%, 1720px) !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
 }
 
 #panel-columns {

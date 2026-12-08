@@ -11,7 +11,7 @@
 	<meta name="theme-color" content="#0a0a0c">
 
 	<title>SwitchUp Studio</title>
-	  <link rel="stylesheet" href="styles.css?v=10">
+	  <link rel="stylesheet" href="styles.css?v=11">
 </head>
 
 <body>
@@ -322,18 +322,30 @@
 		<!-- QUIZ RESULTS OVERLAY -->
 		<div id="quiz-results-overlay" role="dialog" aria-modal="true" aria-labelledby="quiz-results-title" aria-describedby="quiz-results-score">
 			<div id="quiz-results-dialog" tabindex="-1">
-				<div id="quiz-results-title">QUIZ COMPLETE</div>
-				<div id="quiz-results-name"></div>
-				<div id="quiz-results-score" aria-live="polite"></div>
-				<div id="quiz-results-time"></div>
-				<div id="quiz-results-code"></div>
-				<div id="quiz-results-breakdown" role="list" aria-label="Question breakdown"></div>
-				<div class="quiz-results-note" id="quiz-results-note">Submit to send these results to your instructor, or retry / return to Freeplay without submitting.</div>
-				<div class="quiz-results-actions">
-					<button type="button" id="quiz-submit-btn" onclick="submitQuizResults()">SUBMIT RESULTS</button>
-					<button type="button" id="quiz-retry-btn" onclick="retryQuiz()">↺ RETRY — DON'T SUBMIT</button>
-					<button type="button" id="quiz-freeplay-btn" onclick="setMode('freeplay')">FREEPLAY — DON'T SUBMIT</button>
+				<div class="qr-head">
+					<div id="quiz-results-title">QUIZ COMPLETE</div>
+					<div id="quiz-results-name"></div>
+					<div id="quiz-results-verdict" hidden></div>
+					<div id="quiz-results-score" aria-live="polite"></div>
+					<div id="quiz-results-time"></div>
+					<div id="quiz-results-tally" aria-hidden="true"></div>
 				</div>
+				<div class="qr-breakdown-head">
+					<span class="qr-breakdown-label">Question breakdown</span>
+					<div class="qr-filter" role="group" aria-label="Filter questions">
+						<button type="button" class="qr-filter-btn is-active" data-qr-filter="all" aria-pressed="true">All</button>
+						<button type="button" class="qr-filter-btn" data-qr-filter="missed" aria-pressed="false">Missed</button>
+						<button type="button" class="qr-filter-btn" data-qr-filter="correct" aria-pressed="false">Correct</button>
+					</div>
+				</div>
+				<div id="quiz-results-breakdown" role="list" aria-label="Question breakdown" data-filter="all"></div>
+				<div id="quiz-results-code"></div>
+				<div class="quiz-results-actions">
+					<button type="button" id="quiz-submit-btn" onclick="submitQuizResults()">Submit to instructor</button>
+					<button type="button" id="quiz-retry-btn" onclick="retryQuiz()">↺ Retry quiz</button>
+					<button type="button" id="quiz-freeplay-btn" onclick="setMode('freeplay')">▶ Back to freeplay</button>
+				</div>
+				<div class="quiz-results-note" id="quiz-results-note">Retry and Freeplay discard this attempt without submitting.</div>
 			</div>
 		</div>
 
@@ -763,7 +775,7 @@
 	</div>
 
 	  <script type="module" src="firebase-client.js?v=6"></script>
-	  <script src="script.js?v=8"></script>
+	  <script src="script.js?v=9"></script>
   <script>
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
   </script>

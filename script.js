@@ -692,6 +692,8 @@
     quizResultsTime: $('quiz-results-time'),
     quizResultsCode: $('quiz-results-code'),
     quizResultsBreakdown: $('quiz-results-breakdown'),
+    quizResultsVerdict: $('quiz-results-verdict'),
+    quizResultsTally: $('quiz-results-tally'),
     keyTypeButtons: KEY_MODES.map((_, index) => $(`key-type-${index}`)),
     dveToggleButton: $('dve-toggle'),
     chrControls: $('chr-controls'),
@@ -1771,14 +1773,20 @@
     return state.quizResults
       .map((result, index) => {
         const tag = resultTag(result.result);
-        const icon = tag === 'CORRECT' ? '✓' : tag === 'SKIPPED' ? '—' : '✗';
+        const icon = tag === 'CORRECT' ? '✓' : tag === 'SKIPPED' ? '–' : '✗';
         const statusClass = tag === 'CORRECT'
           ? 'quiz-breakdown-correct'
           : tag === 'SKIPPED'
             ? 'quiz-breakdown-skipped'
             : 'quiz-breakdown-incorrect';
-        const note = result.note ? `<div class="quiz-breakdown-note">What went wrong: ${escapeResultHtml(result.note)}</div>` : '';
-        return `<div class="quiz-breakdown-item ${statusClass}">${index + 1}. ${icon} ${escapeResultHtml(result.prompt)} (${escapeResultHtml(result.category)})${note}</div>`;
+        const statusWord = tag === 'CORRECT' ? 'Correct' : tag === 'SKIPPED' ? 'Skipped' : 'Incorrect';
+        const note = result.note
+          ? `<div class="quiz-breakdown-note"><span class="qr-sr">What went wrong: </span>${escapeResultHtml(result.note)}</div>`
+          : '';
+        return `<div class="quiz-breakdown-item ${statusClass}" role="listitem" data-status="${tag === 'CORRECT' ? 'correct' : 'missed'}">`
+          + `<span class="qr-icon" aria-hidden="true">${icon}</span>`
+          + `<div class="qr-body"><div class="qr-call"><span class="qr-num">${index + 1}.</span> ${escapeResultHtml(result.prompt)}<span class="qr-sr"> — ${statusWord}</span></div>${note}</div>`
+          + `</div>`;
       })
       .join('');
   }
@@ -4370,20 +4378,44 @@ const RUN_THE_SHOW = {
 
     setQuizButtonVisibility({ start: false, check: false, skip: false });
 
+    const verdict = dom.quizResultsVerdict;
     if (isRunTheShow()) {
       const passed = runTheShowPassed(total);
       dom.quizPrompt.textContent = passed ? '✓ PASS — Show Complete!' : '• NEEDS REVIEW — Show Complete';
       dom.quizPrompt.style.color = passed ? '#00cc00' : '#f5a623';
-      dom.quizResultsScore.textContent = passed ? `PASS (${state.quizScore}/${total})` : `NEEDS REVIEW (${state.quizScore}/${total})`;
+      if (verdict) {
+        verdict.hidden = false;
+        verdict.textContent = passed ? 'PASS' : 'NEEDS REVIEW';
+        verdict.className = passed ? 'is-pass' : 'is-review';
+      }
     } else {
       dom.quizPrompt.textContent = `Quiz Complete! ${state.quizScore}/${total}`;
-      dom.quizResultsScore.textContent = `${state.quizScore} / ${total}`;
+      if (verdict) verdict.hidden = true;
     }
+    dom.quizResultsScore.innerHTML = `<span class="qr-score-earned">${state.quizScore}</span><span class="qr-score-total"> / ${total}</span>`;
 
-    dom.quizResultsName.textContent = `${state.quizName} — ${state.quizClass} — ${level}`;
-    dom.quizResultsTime.textContent = `Time: ${summary.timeString}`;
-    dom.quizResultsCode.innerHTML = `Confirmation Code: <strong>${summary.code}</strong>`;
+    const tags = state.quizResults.map((result) => resultTag(result.result));
+    const correctCount = tags.filter((tag) => tag === 'CORRECT').length;
+    const skippedCount = tags.filter((tag) => tag === 'SKIPPED').length;
+    const missedCount = tags.length - correctCount - skippedCount;
+    const sep = '<span class="qr-sep">·</span>';
+
+    dom.quizResultsName.innerHTML = [state.quizName, state.quizClass, level].map(escapeResultHtml).join(sep);
+    dom.quizResultsTime.innerHTML = [
+      `<span class="qr-stat-correct">${correctCount} correct</span>`,
+      `<span class="qr-stat-missed">${missedCount} missed</span>`,
+      skippedCount ? `<span class="qr-stat-skipped">${skippedCount} skipped</span>` : '',
+      `<span class="qr-stat-time">${summary.timeString}</span>`,
+    ].filter(Boolean).join(sep);
+    if (dom.quizResultsTally) {
+      dom.quizResultsTally.innerHTML = tags
+        .map((tag) => `<span class="qr-tally-cell is-${tag === 'CORRECT' ? 'correct' : tag === 'SKIPPED' ? 'skipped' : 'missed'}"></span>`)
+        .join('');
+    }
+    dom.quizResultsCode.innerHTML = `<div class="qr-code-text"><span class="qr-code-label">Confirmation code</span><strong class="qr-code-value">${escapeResultHtml(summary.code)}</strong></div>`
+      + `<button type="button" class="qr-copy-btn" data-code="${escapeResultHtml(summary.code)}">Copy</button>`;
     dom.quizResultsBreakdown.innerHTML = summary.breakdownMarkup;
+    setQuizBreakdownFilter('all');
 
     state.quizSummary = summary;
     state.quizSubmitted = false;
@@ -4395,14 +4427,62 @@ const RUN_THE_SHOW = {
   function setQuizResultsSubmitted(submitted) {
     if (dom.quizSubmitButton) {
       dom.quizSubmitButton.disabled = submitted;
-      dom.quizSubmitButton.textContent = submitted ? '✓ SUBMITTED' : 'SUBMIT RESULTS';
+      dom.quizSubmitButton.textContent = submitted ? '✓ Submitted' : 'Submit to instructor';
     }
-    if (dom.quizRetryButton) dom.quizRetryButton.textContent = submitted ? '↺ RETRY' : '↺ RETRY — DON\'T SUBMIT';
-    if (dom.quizFreeplayButton) dom.quizFreeplayButton.textContent = submitted ? 'FREEPLAY' : 'FREEPLAY — DON\'T SUBMIT';
     if (dom.quizResultsNote) {
       dom.quizResultsNote.textContent = submitted
         ? 'Results submitted. Keep your confirmation code.'
-        : 'Submit to send these results to your instructor, or retry / return to Freeplay without submitting.';
+        : 'Retry and Freeplay discard this attempt without submitting.';
+    }
+  }
+
+  function setQuizBreakdownFilter(filter) {
+    if (!dom.quizResultsBreakdown) return;
+    dom.quizResultsBreakdown.dataset.filter = filter;
+    document.querySelectorAll('.qr-filter-btn').forEach((btn) => {
+      const active = btn.dataset.qrFilter === filter;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    const items = dom.quizResultsBreakdown.querySelectorAll('.quiz-breakdown-item');
+    let visible = 0;
+    items.forEach((item) => {
+      const show = filter === 'all' || item.dataset.status === filter;
+      item.hidden = !show;
+      if (show) visible += 1;
+    });
+    let empty = dom.quizResultsBreakdown.querySelector('.qr-empty');
+    if (!visible && items.length) {
+      if (!empty) {
+        empty = document.createElement('div');
+        empty.className = 'qr-empty';
+        dom.quizResultsBreakdown.appendChild(empty);
+      }
+      empty.textContent = filter === 'missed' ? 'Nothing missed. Clean run.' : 'No correct answers yet.';
+    } else if (empty) {
+      empty.remove();
+    }
+  }
+
+  function initQuizResultsControls() {
+    document.querySelectorAll('.qr-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setQuizBreakdownFilter(btn.dataset.qrFilter));
+    });
+    if (dom.quizResultsCode) {
+      dom.quizResultsCode.addEventListener('click', (event) => {
+        const btn = event.target.closest('.qr-copy-btn');
+        if (!btn) return;
+        const code = btn.dataset.code || '';
+        const done = () => {
+          btn.textContent = 'Copied';
+          setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(done, () => { btn.textContent = 'Select and copy'; });
+        } else {
+          btn.textContent = 'Select and copy';
+        }
+      });
     }
   }
 
@@ -5000,6 +5080,7 @@ function bindQuizDialogFocusLoop() {
   }
 
   function init() {
+    initQuizResultsControls();
     preloadImageAssets();
     loadMacroSlots();
     buildDynamicRows();
